@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest # Apple Silicon, as the binary that ships
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Unit tests of the bridge
+        working-directory: bridge
+        run: cargo test --locked
+
+      - name: The bridge that ships, against a fake Flipper
+        working-directory: bridge
+        run: python3 tests/fake_flipper.py
+        env:
+          FLIPPER_BRIDGE: ../plugins/sidefin/bridge/flipper-bridge
+
+      - name: The bridge built from source, against a fake Flipper
+        working-directory: bridge
+        run: ./release.sh && python3 tests/fake_flipper.py
+
+      - name: Third-party licenses are up to date
+        run: python3 bridge/licenses.py && git diff --exit-code plugins/sidefin/THIRD_PARTY_LICENSES.md
+
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Manifests and tests of the mod
+        run: |
+          claude plugin validate .
+          claude plugin validate plugins/sidefin
+          claude plugin test plugins/sidefin

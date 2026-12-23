@@ -1,0 +1,27 @@
+[package]
+name = "flipper-bridge"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/navysuntum/sidefin"
+publish = false
+description = "Flipper Zero screen and input over USB serial RPC, as JSON lines on stdin/stdout"
+
+[dependencies]
+arboard = { version = "3.7.0", default-features = false, features = ["image-data"] }
+base64 = "0.22"
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+png = "0.17"
+prost = "0.13"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serialport = { version = "4.7", default-features = false }
+signal-hook = "0.3"
+
+[build-dependencies]
+prost-build = "0.13"
+protox = "0.7"
+
+[profile.release]
+strip = true
+lto = true

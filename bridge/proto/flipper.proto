@@ -1,0 +1,75 @@
+// The part of the Flipper Zero's RPC that the bridge speaks.
+//
+// Written for Sidefin: names and grouping are its own. The numbers are fixed by the
+// firmware, so never change them. What is left out is skipped when it arrives.
+syntax = "proto3";
+
+package flipper;
+
+// Everything on the wire is a Packet with its length in front.
+message Packet {
+  enum Status {
+    OK = 0;
+    ERROR = 1;
+    ERROR_DECODE = 2;
+    ERROR_NOT_IMPLEMENTED = 3;
+    ERROR_BUSY = 4;
+    ERROR_CONTINUOUS_COMMAND_INTERRUPTED = 14;
+    ERROR_INVALID_PARAMETERS = 15;
+    ERROR_VIRTUAL_DISPLAY_ALREADY_STARTED = 19;
+    ERROR_VIRTUAL_DISPLAY_NOT_STARTED = 20;
+  }
+
+  // An answer repeats the id of its request; a screen frame has none.
+  uint32 id = 1;
+  Status status = 2;
+  // More packets of the same answer follow.
+  bool has_next = 3;
+
+  oneof content {
+    Nothing done = 4;
+    Nothing stop_session = 19;
+    Nothing start_screen = 20;
+    Nothing stop_screen = 21;
+    ScreenFrame screen_frame = 22;
+    ButtonEvent button = 23;
+  }
+}
+
+message Nothing {}
+
+message ScreenFrame {
+  // How the app on the Flipper is turned.
+  enum Orientation {
+    HORIZONTAL = 0;
+    HORIZONTAL_FLIP = 1;
+    VERTICAL = 2;
+    VERTICAL_FLIP = 3;
+  }
+
+  // 1024 bytes in pages of eight rows, the lowest bit on top.
+  bytes data = 1;
+  Orientation orientation = 2;
+}
+
+message ButtonEvent {
+  enum Key {
+    UP = 0;
+    DOWN = 1;
+    RIGHT = 2;
+    LEFT = 3;
+    OK = 4;
+    BACK = 5;
+  }
+
+  // One press of a button is PRESS, then SHORT or LONG, then RELEASE.
+  enum Kind {
+    PRESS = 0;
+    RELEASE = 1;
+    SHORT = 2;
+    LONG = 3;
+  }
+
+  Key key = 1;
+  Kind kind = 2;
+}

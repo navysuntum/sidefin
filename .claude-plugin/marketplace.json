@@ -1,0 +1,12 @@
+{
+  "name": "sidefin",
+  "description": "The screen, buttons and screenshots of a Flipper Zero in Claude Code",
+  "owner": { "name": "Sergey Muntyanu", "url": "https://github.com/navysuntum" },
+  "plugins": [
+    {
+      "name": "sidefin",
+      "source": "./plugins/sidefin",
+      "description": "Sidefin: the screen, buttons and screenshots of a Flipper Zero: /flipper and /flipper-screenshot"
+    }
+  ]
+}

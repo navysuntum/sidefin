@@ -1,0 +1,51 @@
+{
+  "name": "sidefin",
+  "version": "0.4.0",
+  "description": "Sidefin: the screen, buttons and screenshots of a Flipper Zero: /flipper and /flipper-screenshot",
+  "author": { "name": "Sergey Muntyanu", "url": "https://github.com/navysuntum" },
+  "homepage": "https://github.com/navysuntum/sidefin",
+  "repository": "https://github.com/navysuntum/sidefin",
+  "license": "MIT",
+  "keywords": ["flipper-zero", "screenshot", "serial"],
+  "userConfig": {
+    "port": {
+      "type": "string",
+      "title": "Serial port",
+      "description": "Path to the port of the Flipper, such as /dev/cu.usbmodemflip_Name1. Empty: found automatically.",
+      "default": ""
+    },
+    "scale": {
+      "type": "string",
+      "title": "Screenshot scale",
+      "description": "How many times to enlarge the 128×64 screen, with no smoothing. 4 gives 512×256.",
+      "options": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "8",
+        "10",
+        "16"
+      ],
+      "default": "4"
+    },
+    "folder": {
+      "type": "string",
+      "title": "Screenshot folder",
+      "description": "A full path or one from ~/. The folder is created if it does not exist.",
+      "default": "~/Pictures/Flipper"
+    },
+    "colors": {
+      "type": "string",
+      "title": "Screenshot colors",
+      "description": "panel: black on orange, as in the panel. mono: black on white.",
+      "options": [
+        "panel",
+        "mono"
+      ],
+      "default": "panel"
+    }
+  }
+}
