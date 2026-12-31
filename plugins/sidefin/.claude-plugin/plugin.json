@@ -1,6 +1,6 @@
 {
   "name": "sidefin",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Sidefin: the screen, buttons and screenshots of a Flipper Zero: /flipper and /flipper-screenshot",
   "author": { "name": "Sergey Muntyanu", "url": "https://github.com/navysuntum" },
   "homepage": "https://github.com/navysuntum/sidefin",
@@ -11,7 +11,7 @@
     "port": {
       "type": "string",
       "title": "Serial port",
-      "description": "Path to the port of the Flipper, such as /dev/cu.usbmodemflip_Name1. Empty: found automatically.",
+      "description": "Path to the port of the Flipper, such as /dev/cu.usbmodemflip_Name1, /dev/ttyACM0 or COM3. Empty: found automatically.",
       "default": ""
     },
     "scale": {

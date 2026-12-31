@@ -9,8 +9,16 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    runs-on: macos-latest # Apple Silicon, as the binary that ships
+  bridge:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: darwin-arm64, os: macos-latest }
+          - { platform: darwin-x64, os: macos-15-intel }
+          - { platform: linux-x64, os: ubuntu-latest }
+          - { platform: linux-arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -22,12 +30,36 @@ jobs:
       - name: The bridge that ships, against a fake Flipper
         working-directory: bridge
         run: python3 tests/fake_flipper.py
-        env:
-          FLIPPER_BRIDGE: ../plugins/sidefin/bridge/flipper-bridge
 
       - name: The bridge built from source, against a fake Flipper
         working-directory: bridge
-        run: ./release.sh && python3 tests/fake_flipper.py
+        run: ./release.sh ${{ matrix.platform }} && python3 tests/fake_flipper.py
+
+  # Windows has no ptys for the fake Flipper: a port that is not there is as far as this goes.
+  bridge-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Unit tests of the bridge
+        working-directory: bridge
+        run: cargo test --locked
+
+      - name: The bridge that ships starts and answers
+        run: |
+          answer=$(plugins/sidefin/bridge/flipper-bridge-win32-x64.exe --port COM250 < /dev/null || true)
+          echo "$answer"
+          grep -F '"message":"cannot open COM250' <<< "$answer"
+
+  mod:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
 
       - name: Third-party licenses are up to date
         run: python3 bridge/licenses.py && git diff --exit-code plugins/sidefin/THIRD_PARTY_LICENSES.md

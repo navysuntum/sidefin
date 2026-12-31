@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
-use std::path::{Path, PathBuf};
+use std::path::{is_separator, Path, PathBuf};
 
 const DEFAULT_FOLDER: &str = "~/Pictures/Flipper";
 
@@ -11,15 +11,16 @@ const DEFAULT_FOLDER: &str = "~/Pictures/Flipper";
 fn folder(text: &str, home: Option<PathBuf>) -> Result<PathBuf, String> {
     let text = if text.trim().is_empty() { DEFAULT_FOLDER } else { text.trim() };
     let path = match text.strip_prefix('~') {
-        Some(rest) if rest.is_empty() || rest.starts_with('/') => {
-            home.ok_or("HOME is not set")?.join(rest.trim_start_matches('/'))
+        Some(rest) if rest.is_empty() || rest.starts_with(is_separator) => {
+            home.ok_or("the home folder is not known")?.join(rest.trim_start_matches(is_separator))
         }
         _ => PathBuf::from(text),
     };
     if path.is_absolute() {
-        Ok(path)
+        Ok(path.components().collect()) // with the separators of the system
     } else {
-        Err(format!("{text} is not a full path: start it with / or ~/"))
+        let root = if cfg!(windows) { "a drive, as C:\\," } else { "/" };
+        Err(format!("{text} is not a full path: start it with {root} or ~/"))
     }
 }
 
@@ -48,7 +49,7 @@ fn write_new(folder: &Path, stamp: &str, png: &[u8]) -> Result<PathBuf, String> 
 }
 
 pub fn save(png: &[u8], folder_text: &str) -> Result<String, String> {
-    let folder = folder(folder_text, std::env::var_os("HOME").map(PathBuf::from))?;
+    let folder = folder(folder_text, std::env::home_dir())?;
     let stamp = chrono::Local::now().format("%Y-%m-%d_%H-%M-%S").to_string();
     Ok(write_new(&folder, &stamp, png)?.display().to_string())
 }
@@ -71,11 +72,27 @@ fn to_rgba(png: &[u8]) -> Result<arboard::ImageData<'static>, String> {
     })
 }
 
-pub fn copy(png: &[u8]) -> Result<(), String> {
-    let image = to_rgba(png)?;
-    arboard::Clipboard::new()
-        .and_then(|mut clipboard| clipboard.set_image(image))
-        .map_err(|e| format!("cannot use the clipboard: {e}"))
+/// On Linux a copied picture lives in the program it came from, so this is kept
+/// for as long as the bridge runs.
+#[derive(Default)]
+pub struct Clipboard(Option<arboard::Clipboard>);
+
+impl Clipboard {
+    pub fn copy(&mut self, png: &[u8]) -> Result<(), String> {
+        let image = to_rgba(png)?;
+        self.set(image).map_err(|e| {
+            self.0 = None; // the next try connects anew
+            format!("cannot use the clipboard: {e}")
+        })
+    }
+
+    fn set(&mut self, image: arboard::ImageData) -> Result<(), arboard::Error> {
+        let clipboard = match &mut self.0 {
+            Some(clipboard) => clipboard,
+            none => none.insert(arboard::Clipboard::new()?),
+        };
+        clipboard.set_image(image)
+    }
 }
 
 #[cfg(test)]
@@ -85,11 +102,13 @@ mod tests {
 
     #[test]
     fn folders_are_full_paths() {
-        let home = || Some(PathBuf::from("/home/me"));
-        assert_eq!(folder("", home()).unwrap(), Path::new("/home/me/Pictures/Flipper"));
-        assert_eq!(folder(" ~/a b ", home()).unwrap(), Path::new("/home/me/a b"));
-        assert_eq!(folder("~", home()).unwrap(), Path::new("/home/me"));
-        assert_eq!(folder("/tmp/x", None).unwrap(), Path::new("/tmp/x"));
+        let root = if cfg!(windows) { "C:/home/me" } else { "/home/me" };
+        let home = || Some(PathBuf::from(root));
+        assert_eq!(folder("", home()).unwrap(), Path::new(root).join("Pictures/Flipper"));
+        assert_eq!(folder(" ~/a b ", home()).unwrap(), Path::new(root).join("a b"));
+        assert_eq!(folder("~", home()).unwrap(), Path::new(root));
+        let full = if cfg!(windows) { r"C:\tmp\x" } else { "/tmp/x" };
+        assert_eq!(folder(full, None).unwrap(), Path::new(full));
         assert!(folder("shots", home()).is_err());
         assert!(folder("~other/x", home()).is_err());
     }

@@ -102,11 +102,24 @@ function receive($: EngineInterface, line: string, isClosing: boolean) {
   redraw($)
 }
 
+/** The bridge built for this machine; throws where there is none. */
+async function bridgePath($: EngineInterface): Promise<string> {
+  const { sysname, machine } = await $.session.machine()
+  const cpu = /^(arm64|aarch64)$/i.test(machine) ? 'arm64' : /^(x86_64|x64|amd64)$/i.test(machine) ? 'x64' : ''
+  const file = {
+    Darwin: cpu && `darwin-${cpu}`,
+    Linux: cpu && `linux-${cpu}`,
+    Windows_NT: cpu && 'win32-x64.exe', // Windows on ARM runs it too
+  }[sysname]
+  if (!file) throw new Error(`Sidefin has no bridge for ${sysname} on ${machine}`)
+  return `${$.plugin.root}/bridge/flipper-bridge-${file}`
+}
+
 async function follow($: EngineInterface, mine: Run) {
   try {
     const { token } = await $.process.open({
       argv: [
-        `${$.plugin.root}/bridge/flipper-bridge`,
+        await bridgePath($),
         ...(chosenPort ? ['--port', chosenPort] : []),
       ],
     })

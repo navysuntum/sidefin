@@ -20,7 +20,7 @@ const READY = { type: 'ready', port: '/dev/fake' }
 const FRAME = { type: 'frame', data: btoa('\xff'.repeat(1024)), png: PNG }
 
 /** Stands for the engine, with a bridge whose lines the test writes. */
-function engine(on: On, isPlaced = true) {
+function engine(on: On, isPlaced = true, [sysname, machine] = ['Darwin', 'arm64']) {
   const sent: unknown[] = []
   const argv: string[][] = []
   const lines: string[] = []
@@ -52,6 +52,9 @@ function engine(on: On, isPlaced = true) {
     toasts.push(e.text)
     return { value: undefined }
   })
+  on('session.machine', () => ({
+    value: { sysname, machine, release: '1', packageManagers: [], runtimes: [] },
+  }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.end', (_, e) => ({ sessionId: e.sessionId }))
   on('ui.open', () => ({
@@ -99,7 +102,7 @@ test('the screen and the buttons on every surface', async ($, on) => {
   bridge.say(READY, FRAME)
   await settle()
   expect(bridge.argv.length).toBe(1)
-  expect(bridge.argv[0]?.[0]).toMatch(/\/bridge\/flipper-bridge$/)
+  expect(bridge.argv[0]?.[0]).toMatch(/\/bridge\/flipper-bridge-darwin-arm64$/)
 
   const desktop = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const drawing = async () => {
@@ -180,6 +183,7 @@ test('closing the pane quits the bridge, and it opens again', { plugins: [closer
   expect(bridge.closes() > 0).toBe(true)
 
   await $.command.run(run)
+  await settle()
   expect(bridge.argv.length).toBe(2)
 })
 
@@ -213,6 +217,30 @@ test('nothing starts where no pane can be shown', async ($, on) => {
   const answer = await $.command.run(run)
   expect(JSON.stringify(answer)).toContain('no window')
   expect(bridge.argv.length).toBe(0)
+})
+
+for (const [system, machine, file] of [
+  ['Darwin', 'x86_64', 'darwin-x64'],
+  ['Linux', 'x86_64', 'linux-x64'],
+  ['Linux', 'aarch64', 'linux-arm64'],
+  ['Windows_NT', 'x86_64', 'win32-x64.exe'],
+  ['Windows_NT', 'arm64', 'win32-x64.exe'],
+] as const)
+  test(`the bridge for ${system} on ${machine}`, async ($, on) => {
+    const bridge = engine(on, true, [system, machine])
+    await $.command.run(run)
+    await settle()
+    expect(bridge.argv[0]?.[0]?.split('/bridge/')[1]).toBe(`flipper-bridge-${file}`)
+  })
+
+test('a machine with no bridge is named', async ($, on) => {
+  const bridge = engine(on, true, ['Linux', 'riscv64'])
+  await $.command.run(run)
+  await settle()
+  expect(bridge.argv.length).toBe(0)
+  const pane = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(JSON.stringify(await pane.findAll({ type: 'Text' }))).toContain('no bridge for Linux on riscv64')
+  await pane.unmount()
 })
 
 test('the port of the settings goes to the bridge', { options: { port: ' /dev/cu.x ' } }, async ($, on) => {

@@ -1,12 +1,14 @@
-"""End-to-end checks of the release bridge against a fake Flipper on a pty.
+"""End-to-end checks of the built bridge against a fake Flipper on a pty.
 
 No device is touched: every run names its pseudo-terminal with --port.
 Run: python3 tests/fake_flipper.py
-FLIPPER_BRIDGE names another binary to check, such as the one that ships.
+Checks the bridge that ships for this machine, or the binary FLIPPER_BRIDGE names.
+Not for Windows, which has no ptys.
 """
-import base64, concurrent.futures, json, os, pty, re, select, signal, struct, subprocess, sys, tempfile, threading, time, tty, zlib
+import base64, concurrent.futures, glob, json, os, platform, pty, re, select, signal, struct, subprocess, sys, tempfile, threading, time, tty, zlib
 
-BUILT = os.path.join(os.path.dirname(__file__), "..", "target", "release", "flipper-bridge")
+CPU = "arm64" if platform.machine() in ("arm64", "aarch64") else "x64"
+BUILT = os.path.join(os.path.dirname(__file__), "..", "..", "plugins", "sidefin", "bridge", f"flipper-bridge-{sys.platform}-{CPU}")
 BRIDGE = os.environ.get("FLIPPER_BRIDGE", BUILT)
 
 
@@ -132,6 +134,8 @@ def finish(child):
 
 
 def is_free(path):
+    if sys.platform == "linux":  # often has no lsof
+        return not any(os.path.realpath(fd) == path for fd in glob.glob("/proc/[0-9]*/fd/*"))
     return not subprocess.run(["lsof", "-t", "--", path], capture_output=True).stdout
 
 

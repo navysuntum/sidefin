@@ -12,7 +12,10 @@ Sidefin is an unofficial project. It is not affiliated with or endorsed by Flipp
 
 ## Requirements
 
-- A Mac with Apple Silicon. The bridge that ships with the mod is built for it alone.
+- One of these systems:
+  - macOS 11 or later, Apple Silicon or Intel;
+  - Linux, x86-64 or ARM64, any distribution (see [Linux](#linux));
+  - Windows 10 or later, x86-64. On ARM the same bridge runs through emulation.
 - Claude Code. Tested with 2.1.357.
 - A Flipper Zero connected over USB.
 
@@ -50,6 +53,24 @@ claude plugin uninstall sidefin@sidefin
 claude plugin marketplace remove sidefin
 ```
 
+## Linux
+
+The port of the Flipper, such as `/dev/ttyACM0`, usually belongs to a group that you have to be in. If the pane says there is no permission to open it, look up the group and add yourself to it, then log out and in:
+
+```bash
+stat -c %G /dev/ttyACM0
+```
+
+```bash
+sudo usermod -aG dialout $USER
+```
+
+The group is `dialout` on Debian, Ubuntu and Fedora, and `uucp` on Arch.
+
+A copied screenshot stays on the clipboard while the pane is connected. To keep it for longer, use a clipboard manager.
+
+In WSL a USB device is not there until it is passed through with [usbipd-win](https://learn.microsoft.com/en-us/windows/wsl/connect-usb).
+
 ## The pane
 
 - The screen is on the left, a round pad with OK in its center and Back are on the right, and the status and the port are at the bottom. A pressed button lights up.
@@ -60,7 +81,7 @@ claude plugin marketplace remove sidefin
 - "Disconnect" stops the stream and frees the port, and the pane stays open. "Connect" takes its place.
 - Closing the pane or leaving the session also stops the stream and frees the port.
 
-Only one program can hold the port. If it is busy (qFlipper, `ufbt cli`, a logging script), Sidefin leaves it alone and says in the pane who holds it. Close that program and press "Connect".
+Only one program can hold the port. If it is busy (qFlipper, `ufbt cli`, a logging script), Sidefin leaves it alone and says in the pane who holds it (Windows does not tell which program that is). Close that program and press "Connect".
 
 ## The log
 
@@ -83,7 +104,7 @@ The file holds the screen alone. If the app on the Flipper is turned, the pictur
 
 | Setting | What it sets | Default |
 | --- | --- | --- |
-| `port` | the serial port, such as `/dev/cu.usbmodemflip_Name1`; needed only with several Flippers | found automatically |
+| `port` | the serial port, such as `/dev/cu.usbmodemflip_Name1`, `/dev/ttyACM0` or `COM3`; needed only with several Flippers | found automatically |
 | `scale` | screenshot scale: 1, 2, 3, 4, 5, 6, 8, 10 or 16 | `4` (512×256) |
 | `folder` | screenshot folder: a full path or one from `~/` | `~/Pictures/Flipper` |
 | `colors` | `panel` (as in the pane) or `mono` (black on white) | `panel` |
@@ -101,7 +122,7 @@ A changed setting reloads the mod. If the pane has disconnected, press "Connect"
 | Folder | What is in it |
 | --- | --- |
 | `bridge/` | the bridge in Rust: it talks to the Flipper over USB and to the mod over stdin/stdout |
-| `plugins/sidefin/` | the mod, with the built bridge in `bridge/flipper-bridge` |
+| `plugins/sidefin/` | the mod, with the built bridges in `bridge/`, one for each system |
 | `.claude-plugin/marketplace.json` | the `sidefin` marketplace |
 
 To run the mod from a clone, add the clone as the marketplace instead of the GitHub repository. Claude Code then reads the mod straight from the folder:
@@ -110,13 +131,19 @@ To run the mod from a clone, add the clone as the marketplace instead of the Git
 claude plugin marketplace add ./sidefin
 ```
 
-Build the bridge and put it into the mod (needs Rust):
+Build the bridges for all systems and put them into the mod. This needs a Mac with Rust from rustup, and `brew install mingw-w64` for the Windows one:
 
 ```bash
 bridge/release.sh
 ```
 
-Run the tests, with no Flipper needed:
+Or build for one system only, on a Mac or on that system: `darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64` or `win32-x64`:
+
+```bash
+bridge/release.sh linux-x64
+```
+
+Run the tests, with no Flipper needed. `fake_flipper.py` checks the bridge in the mod for your system, and does not run on Windows:
 
 ```bash
 (cd bridge && cargo test --locked && python3 tests/fake_flipper.py)

@@ -7,7 +7,13 @@ import collections, json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "plugins", "sidefin", "THIRD_PARTY_LICENSES.md")
 OBJC2 = os.path.join(HERE, "licenses", "objc2-MIT.txt")
-TARGET = "aarch64-apple-darwin"
+BOOST = os.path.join(HERE, "licenses", "BSL-1.0.txt")
+TARGETS = [
+    "aarch64-apple-darwin", "x86_64-apple-darwin",
+    "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl", "x86_64-pc-windows-gnu",
+]
+# C libraries linked into the programs that are not for macOS.
+RUNTIMES = [("musl (Linux)", "musl.txt"), ("MinGW-w64 runtime (Windows)", "mingw-w64-runtime.txt")]
 
 
 def cargo(*args):
@@ -25,12 +31,16 @@ def texts(package):
     files = [os.path.join(root, n) for n in chosen + notices]
     if not files and package["repository"] == "https://github.com/madsmtm/objc2":
         files = [OBJC2]  # its crates are published without the text
+    if not files and package["license"] == "BSL-1.0":
+        files = [BOOST]  # the same text for all, with no names in it
     return [open(f, encoding="utf-8").read().strip() for f in files]
 
 
 def main():
-    tree = cargo("tree", "-e", "normal", "--target", TARGET, "--prefix", "none", "-f", "{p}")
-    used = {tuple(line.split()[:2]) for line in tree.splitlines() if line.strip()}
+    used = set()
+    for target in TARGETS:
+        tree = cargo("tree", "-e", "normal", "--target", target, "--prefix", "none", "-f", "{p}")
+        used |= {tuple(line.split()[:2]) for line in tree.splitlines() if line.strip()}
     packages = [p for p in json.loads(cargo("metadata", "--format-version", "1"))["packages"]
                 if (p["name"], "v" + p["version"]) in used and p["source"]]
     packages.sort(key=lambda p: (p["name"], p["version"]))
@@ -43,12 +53,16 @@ def main():
             missing.append(name)
         for text in found:
             holders.setdefault(text, []).append(name)
+    for name, file in RUNTIMES:
+        with open(os.path.join(HERE, "licenses", file), encoding="utf-8") as text:
+            holders[text.read().strip()] = [name]
 
     lines = [
         "# Third-party licenses", "",
-        "`bridge/flipper-bridge` is built from the Rust crates below and the Rust standard library",
-        "(MIT OR Apache-2.0, https://github.com/rust-lang/rust). Where a crate offers a choice that",
-        "includes MIT, it is used under MIT.", "",
+        "The programs in `bridge/` are built from the Rust crates below and the Rust standard library",
+        "(MIT OR Apache-2.0, https://github.com/rust-lang/rust). Each holds only the crates of its system.",
+        "Those for Linux also hold musl, and the one for Windows the MinGW-w64 runtime: their licenses are",
+        "at the end. Where a crate offers a choice that includes MIT, it is used under MIT.", "",
         "`serialport` is under the Mozilla Public License 2.0 and is used unchanged. Its source is at the",
         "link in the table.", "",
         "This file is written by `bridge/licenses.py`.", "",

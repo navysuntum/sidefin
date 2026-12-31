@@ -158,7 +158,13 @@ fn snapshot(options: &Options, file: &str) -> Result<(), String> {
 
 fn serve(options: &Options) -> Result<(), String> {
     let is_stopping = Arc::new(AtomicBool::new(false));
-    for signal in [signal_hook::consts::SIGTERM, signal_hook::consts::SIGINT, signal_hook::consts::SIGHUP] {
+    let signals = [
+        signal_hook::consts::SIGTERM,
+        signal_hook::consts::SIGINT,
+        #[cfg(unix)]
+        signal_hook::consts::SIGHUP,
+    ];
+    for signal in signals {
         signal_hook::flag::register(signal, is_stopping.clone()).map_err(|e| e.to_string())?;
     }
 
@@ -186,6 +192,7 @@ fn serve(options: &Options) -> Result<(), String> {
     let mut latest: Option<ScreenFrame> = None;
     let mut is_fresh = false; // `latest` came after the last look at it
     let mut last_frame: Option<Instant> = None;
+    let mut clipboard = shot::Clipboard::default();
     let outcome = loop {
         if is_stopping.load(Ordering::Relaxed) {
             break Ok(());
@@ -203,7 +210,7 @@ fn serve(options: &Options) -> Result<(), String> {
             }
             Ok(Ok(Request::Copy { id, scale, colors })) => {
                 let copied = picture(latest.as_ref(), Style { scale, colors, ..Style::default() })
-                    .and_then(|png| shot::copy(&png));
+                    .and_then(|png| clipboard.copy(&png));
                 emit(&match copied {
                     Ok(()) => Event::Copied { id },
                     Err(message) => Event::Failed { id, message },
