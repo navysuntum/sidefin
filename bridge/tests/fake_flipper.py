@@ -135,7 +135,13 @@ def finish(child):
 
 def is_free(path):
     if sys.platform == "linux":  # often has no lsof
-        return not any(os.path.realpath(fd) == path for fd in glob.glob("/proc/[0-9]*/fd/*"))
+        for fd in glob.glob("/proc/[0-9]*/fd/*"):
+            try:
+                if os.readlink(fd) == path:
+                    return False
+            except OSError:
+                pass  # closed since, or of a process that is not ours to read
+        return True
     return not subprocess.run(["lsof", "-t", "--", path], capture_output=True).stdout
 
 
